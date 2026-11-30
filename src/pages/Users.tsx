@@ -340,13 +340,15 @@ export default function Users() {
     }
 
     const phone = customer.Contact.replace(/\D/g, "");
-    const message = `عزيزي المشترك ${customer.Name}، قيمة فاتورتك الحالية لشهر 11 هي: ${
-      customer.Balance * -1
-    } دولار.
-يرجى التسديد قبل 24 ساعة لضمان استمرار الخدمة دون انقطاع.
+        const message = `عزيزي المشترك ${customer.Name}، قيمة فاتورتك الحالية لشهر 12 هي: ${
+          customer.Balance * -1
+        } دولار.
+يرجى التسديد قبل 05/12 لضمان استمرار الخدمة دون انقطاع.
 الدفعات مقبولة حصراً عبر: تحويل إلى حساب الشام كاش أو التسديد في المكتب.
 يرجى التأكد من التحويل إلى الحساب الصحيح أو الحضور إلى المكتب لتجنب أي خطأ.
-شكرًا لثقتك بخدماتنا.`;
+شكرًا لثقتك بخدماتنا
+Daher.Net
+.`;
 
     window.open(
       `https://wa.me/${phone}?text=${encodeURIComponent(message)}`,
