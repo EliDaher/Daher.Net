@@ -253,7 +253,8 @@ export async function sendInvoice({ formData }: { formData: SendInvoiceFormData 
     })
 
     const res = await invoiceClient.post(
-      "/api/payment/adminPayInternet",
+      // "/api/payment/adminPayInternet",
+      "/api/payment/internet-full",
       {
         landline,
         company: selectedCompany,
@@ -261,6 +262,7 @@ export async function sendInvoice({ formData }: { formData: SendInvoiceFormData 
         amount: Number(amountToPay),
         email: email,
         paymentType,
+        calculatedAmount: Number(amountToPay),
         extra: Object.keys(paymentExtra).length > 0 ? paymentExtra : undefined,
       },
     );
