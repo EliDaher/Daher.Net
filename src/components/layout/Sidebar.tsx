@@ -102,6 +102,12 @@ const navigationGroups = [
         allowed: ["admin", "employee"],
       },
       {
+        name: "Cash",
+        href: "/CashWalletStatement",
+        icon: WalletIcon,
+        allowed: ["admin", "employee"],
+      },
+      {
         name: "Done Transactions",
         href: "/DoneTransactions",
         icon: CheckIcon,

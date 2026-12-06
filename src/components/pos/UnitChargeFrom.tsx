@@ -16,6 +16,8 @@ import {
 } from "../ui/select";
 
 import PopupForm from "../ui/custom/PopupForm";
+import MtnChargeContent from "./MtnChargeContent";
+import { SYRIATEL_CASH_ACCOUNTS } from "@/lib/syriatelCashAccounts";
 
 // API Key مكشوف في المتصفح - للاختبار فقط
 const API_KEY = "YOUR_API_KEY_HERE";
@@ -29,20 +31,7 @@ type CashAccount = {
   pin_code: string;
 };
 
-const CASH_ACCOUNTS: CashAccount[] = [
-  {
-    id: "1",
-    name: "حساب سيريتل كاش الأول",
-    gsm: "0997362954",
-    pin_code: "0000",
-  },
-  {
-    id: "2",
-    name: "حساب سيريتل كاش الثاني",
-    gsm: "0993181151",
-    pin_code: "0000",
-  },
-];
+const CASH_ACCOUNTS: CashAccount[] = SYRIATEL_CASH_ACCOUNTS;
 
 const CATEGORIES = [
   "1.92",
@@ -142,6 +131,7 @@ type Props = {
 type Step = "form" | "confirm" | "result" | "unknown";
 
 const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
+  const [provider, setProvider] = useState<"syriatel" | "mtn">("syriatel");
   const [accountId, setAccountId] = useState("");
   const [targetGsm, setTargetGsm] = useState("");
   const [category, setCategory] = useState("");
@@ -337,8 +327,16 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
       isOpen={isOpen}
       setIsOpen={handleOpenChange}
       trigger={<Button disabled={loading}>تعبئة وحدات</Button>}
-      title="تحويل رصيد سيريتل"
+      title={provider === "mtn" ? "شحن MTN" : "تحويل رصيد سيريتل"}
     >
+      <div dir="rtl" className="space-y-2 pb-4">
+        <Label>شركة الاتصالات</Label>
+        <Select value={provider} onValueChange={(value: "syriatel" | "mtn") => setProvider(value)} disabled={loading}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="syriatel">سيريتل</SelectItem><SelectItem value="mtn">MTN</SelectItem></SelectContent>
+        </Select>
+      </div>
+      {provider === "mtn" ? <MtnChargeContent onClose={() => setIsOpen(false)} /> : (
       <div dir="rtl" className="space-y-5 py-2">
         {step === "form" && (
           <>
@@ -588,6 +586,7 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
           </div>
         )}
       </div>
+      )}
     </PopupForm>
   );
 };

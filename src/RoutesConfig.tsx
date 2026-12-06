@@ -32,6 +32,7 @@ const InquiryLogs = lazy(() => import("@/pages/InquiryLogs"));
 const ViewBills = lazy(() => import("@/pages/ViewBills"));
 const ViewBillsDetails = lazy(() => import("@/pages/ViewBillsDetails"));
 const FinancialStatement = lazy(() => import("@/pages/FinancialStatement"));
+const CashWalletStatement = lazy(() => import("@/pages/CashWalletStatement"));
 const Employees = lazy(() => import("@/pages/Employees"));
 const StoreProducts = lazy(() => import("@/pages/store/StoreProducts"));
 const StoreOffers = lazy(() => import("@/pages/store/StoreOffers"));
@@ -147,6 +148,10 @@ export const routesConfig: AppRoute[] = [
   {
     path: "/FinancialStatement",
     element: withPrivateRoute(<FinancialStatement />, ["admin", "employee"]),
+  },
+  {
+    path: "/CashWalletStatement",
+    element: withPrivateRoute(<CashWalletStatement />, ["admin", "employee"]),
   },
   {
     path: "/InquiryLogs",
