@@ -1,9 +1,10 @@
 import { useState } from "react";
 import axios from "axios";
+import apiClient from "@/lib/axios";
 import { toast } from "sonner";
 
 
-function AddBalanceForm({ payOrInv, isOpen, onClose, onSubmit, mahal = false }) {
+function AddBalanceForm({ payOrInv, isOpen, onClose, onSubmit, mahal = false, cashReport = false }) {
   if (!isOpen) return null;
   const [amount, setAmount] = useState(0);
   const [customerName, setCustomerName] = useState("");
@@ -36,10 +37,19 @@ function AddBalanceForm({ payOrInv, isOpen, onClose, onSubmit, mahal = false }) 
             }]
         };
 
-        const response = await axios.post("https://server-uvnz.onrender.com/addInvoice", invoiceData);
+        const response = cashReport
+          ? await apiClient.post("/api/balance/billCashMovement", {
+              amount: Math.abs(Number(amount)),
+              type: payOrInv === "pay" ? "receipt" : "payment",
+              description: details,
+              customerName,
+            })
+          : await axios.post("https://server-uvnz.onrender.com/addInvoice", invoiceData);
 
         if (response.data.success) {
           toast.success("تمت إضافة الفاتورة بنجاح!");
+          onSubmit();
+          onClose();
         }
       
     } catch (error) {
@@ -48,8 +58,6 @@ function AddBalanceForm({ payOrInv, isOpen, onClose, onSubmit, mahal = false }) 
     } 
     
     setLoading(false)
-    onSubmit();
-    onClose();
     
   };
 

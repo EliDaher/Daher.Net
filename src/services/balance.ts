@@ -1,5 +1,55 @@
 import apiClient from "@/lib/axios";
 
+export type BillCashMovement = {
+  id: string;
+  date: string;
+  employee: string;
+  type: string;
+  source: string;
+  description: string;
+  amount: number;
+  categorizedAmount: number;
+  categoryTotals: BillCategoryTotals;
+};
+
+export type BillCashReport = {
+  from: string;
+  to: string;
+  opening: number;
+  legacyOpening: number;
+  openingUnverified: boolean;
+  receipts: number;
+  payments: number;
+  net: number;
+  closing: number;
+  selectedNet: number;
+  categorizedTotal: number;
+  unclassifiedNet: number;
+  categoryTotals: BillCategoryTotals;
+  byEmployee: Array<
+    {
+      employee: string;
+      total: number;
+      cashNet: number;
+      count: number;
+    } & BillCategoryTotals
+  >;
+  movements: BillCashMovement[];
+  employeeOptions: string[];
+};
+
+export async function getBillCashReport(filters: {
+  from: string;
+  to: string;
+  employee: string;
+  category: string;
+}): Promise<BillCashReport> {
+  const response = await apiClient.get("/api/balance/billCashReport", {
+    params: filters,
+  });
+  return response.data;
+}
+
 export type BillCategoryTotals = {
   internetTotal: number;
   elecTotal: number;
@@ -66,7 +116,9 @@ export type UpdateBillTransactionReviewedPayload = {
   category?: BillTransactionCategory;
 };
 
-export type ElectricityTransaction = BillTransaction & { category: "elecTotal" };
+export type ElectricityTransaction = BillTransaction & {
+  category: "elecTotal";
+};
 export type ElectricityTransactionFilters = BillTransactionFilters;
 export type ElectricityTransactionsResponse = BillTransactionsResponse;
 export type UpdateElectricityTransactionReviewedPayload =
@@ -125,9 +177,12 @@ export async function getBalanceByDate(date?: string) {
 
 export async function getEmployeeBalanceTable(username: string, date?: string) {
   try {
-    const response = await apiClient.get("/api/balance/getEmployeeBalanceTable", {
-      params: { username, date },
-    });
+    const response = await apiClient.get(
+      "/api/balance/getEmployeeBalanceTable",
+      {
+        params: { username, date },
+      },
+    );
 
     return response.data;
   } catch (err) {
@@ -139,7 +194,7 @@ export async function getDailyBalance() {
   try {
     const response = await apiClient.get("/api/balance/getDailyBalance");
 
-    console.log(response)
+    console.log(response);
     return response.data;
   } catch (err) {
     console.error("خطأ في جلب الرصيد اليومي:", err);
@@ -150,7 +205,7 @@ export async function addMofadale(mofData) {
   try {
     const response = await apiClient.post("/api/balance/addMofadale", mofData);
 
-    console.log(response)
+    console.log(response);
     return response.data;
   } catch (err) {
     console.error("خطأ في جلب الرصيد اليومي:", err);
@@ -159,7 +214,10 @@ export async function addMofadale(mofData) {
 
 export async function addBillInvoice(payload: AddBillInvoicePayload) {
   try {
-    const response = await apiClient.post("/api/balance/addBillInvoice", payload);
+    const response = await apiClient.post(
+      "/api/balance/addBillInvoice",
+      payload,
+    );
 
     return response.data;
   } catch (err) {
@@ -195,9 +253,20 @@ export async function getBillTransactions({
   allDates,
 }: BillTransactionFilters = {}) {
   try {
-    const response = await apiClient.get("/api/balance/electricityTransactions", {
-      params: { date, fromDate, toDate, employee, reviewed, category, allDates },
-    });
+    const response = await apiClient.get(
+      "/api/balance/electricityTransactions",
+      {
+        params: {
+          date,
+          fromDate,
+          toDate,
+          employee,
+          reviewed,
+          category,
+          allDates,
+        },
+      },
+    );
 
     return response.data;
   } catch (err) {
@@ -336,16 +405,21 @@ function sortBillTransactionsByReviewMode(
   });
 }
 
-async function getBillTransactionsByDateRangeWithFetcher({
-  fromDate,
-  toDate,
-  employee = "all",
-  reviewed = "all",
-  category = "elecTotal",
-  allDates = false,
-}: Pick<BillTransactionFilters, "fromDate" | "toDate"> &
-  Pick<BillTransactionFilters, "employee" | "reviewed" | "category" | "allDates">,
-fetchTransactions: (filters: BillTransactionFilters) => Promise<any>) {
+async function getBillTransactionsByDateRangeWithFetcher(
+  {
+    fromDate,
+    toDate,
+    employee = "all",
+    reviewed = "all",
+    category = "elecTotal",
+    allDates = false,
+  }: Pick<BillTransactionFilters, "fromDate" | "toDate"> &
+    Pick<
+      BillTransactionFilters,
+      "employee" | "reviewed" | "category" | "allDates"
+    >,
+  fetchTransactions: (filters: BillTransactionFilters) => Promise<any>,
+) {
   if (allDates) {
     const response = await fetchTransactions({
       employee,
@@ -353,8 +427,10 @@ fetchTransactions: (filters: BillTransactionFilters) => Promise<any>) {
       category,
       allDates: true,
     });
-    const data = normalizeBillTransactionsResponse(response).data
-      .filter((transaction) => transactionMatchesCategory(transaction, category))
+    const data = normalizeBillTransactionsResponse(response)
+      .data.filter((transaction) =>
+        transactionMatchesCategory(transaction, category),
+      )
       .map((transaction) =>
         withBillTransactionInvoiceGroup({ ...transaction, category }),
       );
@@ -393,9 +469,15 @@ fetchTransactions: (filters: BillTransactionFilters) => Promise<any>) {
 
 export async function getBillTransactionsByDateRange(
   filters: Pick<BillTransactionFilters, "fromDate" | "toDate"> &
-    Pick<BillTransactionFilters, "employee" | "reviewed" | "category" | "allDates">,
+    Pick<
+      BillTransactionFilters,
+      "employee" | "reviewed" | "category" | "allDates"
+    >,
 ) {
-  return getBillTransactionsByDateRangeWithFetcher(filters, getBillTransactions);
+  return getBillTransactionsByDateRangeWithFetcher(
+    filters,
+    getBillTransactions,
+  );
 }
 
 export async function getWaterTransactionsByDateRange(
@@ -409,7 +491,9 @@ export async function getWaterTransactionsByDateRange(
 }
 
 export async function getElectricityTransactionsByDateRange(
-  filters: Required<Pick<ElectricityTransactionFilters, "fromDate" | "toDate">> &
+  filters: Required<
+    Pick<ElectricityTransactionFilters, "fromDate" | "toDate">
+  > &
     Pick<ElectricityTransactionFilters, "employee" | "reviewed">,
 ) {
   return getBillTransactionsByDateRange({
@@ -432,7 +516,10 @@ export async function updateBillTransactionReviewed({
 
     return response.data;
   } catch (err) {
-    console.error("Ø®Ø·Ø£ ÙÙŠ ØªØ­Ø¯ÙŠØ« Ø­Ø§Ù„Ø© Ø­Ø±ÙƒØ© Ø§Ù„ÙƒÙ‡Ø±Ø¨Ø§Ø¡:", err);
+    console.error(
+      "Ø®Ø·Ø£ ÙÙŠ ØªØ­Ø¯ÙŠØ« Ø­Ø§Ù„Ø© Ø­Ø±ÙƒØ© Ø§Ù„ÙƒÙ‡Ø±Ø¨Ø§Ø¡:",
+      err,
+    );
     throw err;
   }
 }

@@ -29,6 +29,18 @@ export default function InternetInvoiceTable({ loading, internetMatchingRows, in
         "5/27",
         "6/27",
         "7/27",
+        "8/27",
+        "9/27",
+        "10/27",
+        "11/27",
+        "12/27",
+        "1/28",
+        "2/28",
+        "3/28",
+        "4/28",
+        "5/28",
+        "6/28",
+        "7/28",
     ]);
 
 
@@ -101,7 +113,7 @@ export default function InternetInvoiceTable({ loading, internetMatchingRows, in
                         <tbody>
                             {invoicesData.map((invoice, index) => {
                                 const invoiceValues = Object.values(invoice);
-                                const totalCells = 50;
+                                const totalCells = 100;
 
                                 return (
                                     <tr
