@@ -71,12 +71,12 @@ const navigationGroups = [
         icon: HandCoins,
         allowed: ["admin", "employee"],
       },
-      {
-        name: "Balance",
-        href: "/BillBalance",
-        icon: Wallet,
-        allowed: ["admin"],
-      },
+      // {
+      //   name: "Balance",
+      //   href: "/BillBalance",
+      //   icon: Wallet,
+      //   allowed: ["admin"],
+      // },
       {
         name: "Financial Statement",
         href: "/FinancialStatement",
