@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, BoxIcon, Download, Wallet } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Wallet } from "lucide-react";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { StatsCard } from "@/components/dashboard/StatsCard";
 import AddBalanceForm from "@/components/invoices/AddBalanceForm";
@@ -87,7 +87,7 @@ export default function BillBalance() {
                 تقرير الصندوق والفواتير
               </h1>
               <p className="text-sm text-muted-foreground">
-                رصيد الصندوق العام وحركات الفترة، مع تفاصيل الفواتير المصنفة
+                حركات الصندوق خلال الفترة، مع تفاصيل الفواتير المصنفة
               </p>
             </div>
             <div className="flex gap-2">
@@ -183,15 +183,9 @@ export default function BillBalance() {
             <>
               <section className="space-y-3">
                 <h2 className="text-xl font-semibold">
-                  كيف تكوّن رصيد الصندوق؟
+                  حركة الصندوق خلال الفترة
                 </h2>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  <StatsCard
-                    title="الرصيد الافتتاحي"
-                    value={amount(data.opening)}
-                    description="قبل بداية الفترة"
-                    icon={BoxIcon}
-                  />
+                <div className="grid gap-3 sm:grid-cols-3">
                   <StatsCard
                     title="القبض"
                     value={amount(data.receipts)}
@@ -210,20 +204,7 @@ export default function BillBalance() {
                     description="القبض − الدفع"
                     icon={Wallet}
                   />
-                  <StatsCard
-                    title="الرصيد الختامي"
-                    value={amount(data.closing)}
-                    description={`حتى ${to}`}
-                    icon={BoxIcon}
-                  />
                 </div>
-                {data.openingUnverified && (
-                  <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-                    يتضمن الرصيد الافتتاحي مبلغ {amount(data.legacyOpening)} من
-                    سجلات dailyBalance القديمة غير المؤرخة. موقعه الزمني بالنسبة
-                    للحركات غير مؤكد؛ يُرجى التحقق منه قبل اعتماد رصيد تاريخي.
-                  </p>
-                )}
               </section>
               <section className="rounded-lg border p-4">
                 <h2 className="text-lg font-semibold">
