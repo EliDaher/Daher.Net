@@ -1,337 +1,352 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Download, Wallet } from "lucide-react";
+import {
+  BoxIcon,
+  CircleEllipsis,
+  Droplets,
+  Phone,
+  Plus,
+  Wifi,
+  Zap,
+} from "lucide-react";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { StatsCard } from "@/components/dashboard/StatsCard";
 import AddBalanceForm from "@/components/invoices/AddBalanceForm";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { getBillCashReport, type BillCashReport } from "@/services/balance";
+import {
+  getBillCategoryTotals,
+  getDailyBalance,
+  getEmployeeBalanceTable,
+  type BillCategoryTotals,
+} from "@/services/balance";
 
-const localDate = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const todayDate = new Date().toISOString().split("T")[0];
+
+const categoryOptions = [
+  { value: "all", label: "كل التصنيفات" },
+  { value: "internetTotal", label: "إنترنت" },
+  { value: "elecTotal", label: "كهرباء" },
+  { value: "waterTotal", label: "مياه" },
+  { value: "phoneTotal", label: "أرضي" },
+  { value: "otherTotal", label: "أخرى" },
+];
+
+const emptyTotals: BillCategoryTotals & { total: number } = {
+  internetTotal: 0,
+  elecTotal: 0,
+  waterTotal: 0,
+  phoneTotal: 0,
+  otherTotal: 0,
+  total: 0,
 };
-const categories = [
-  { key: "internetTotal", label: "إنترنت" },
-  { key: "elecTotal", label: "كهرباء" },
-  { key: "waterTotal", label: "مياه" },
-  { key: "phoneTotal", label: "أرضي" },
-  { key: "otherTotal", label: "أخرى" },
-] as const;
-const amount = (value: number) => Number(value || 0).toLocaleString("en-EG");
 
-function exportCsv(
-  name: string,
-  headers: string[],
-  rows: (string | number)[][],
-) {
-  const escape = (value: string | number) =>
-    '"' + String(value ?? "").replace(/"/g, '""') + '"';
-  const csv =
-    "\uFEFF" +
-    [headers, ...rows].map((row) => row.map(escape).join(",")).join("\r\n");
-  const url = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+function formatAmount(value: number) {
+  return Number(value || 0).toLocaleString("en-EG", {
+    minimumFractionDigits: 0,
+  });
 }
 
 export default function BillBalance() {
   const queryClient = useQueryClient();
-  const [from, setFrom] = useState(localDate);
-  const [to, setTo] = useState(localDate);
-  const [employee, setEmployee] = useState("all");
-  const [category, setCategory] = useState("all");
+  const [selectedDate, setSelectedDate] = useState(todayDate);
+  const [employeeFilter, setEmployeeFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [totalBalance, setTotalBalance] = useState(0);
+  const [todayBalance, setTodayBalance] = useState(0);
+  const [balanceByEmployee, setBalanceByEmployee] = useState<any[]>([]);
   const [payIsOpen, setPayIsOpen] = useState(false);
   const [payOrInv, setPayOrInv] = useState("pay");
-  const validRange = from <= to;
-  const { data, isLoading, isError } = useQuery<BillCashReport>({
-    queryKey: ["bill-cash-report", from, to, employee, category],
-    queryFn: () => getBillCashReport({ from, to, employee, category }),
-    enabled: validRange,
+
+  const { data: balance = [], isLoading: balanceLoading } = useQuery({
+    queryKey: ["dailyBalance-table"],
+    queryFn: getDailyBalance,
   });
-  const period = from === to ? from : `${from} — ${to}`;
-  const shownCategories = categories.filter(
-    (item) => category === "all" || category === item.key,
-  );
-  const employeeColumns = [
-    { key: "employee", label: "الموظف", sortable: true },
-    ...shownCategories.map((item) => ({
-      key: item.key,
-      label: item.label,
-      sortable: true,
-    })),
-    { key: "total", label: "الفواتير المصنفة", sortable: true },
-    { key: "cashNet", label: "صافي كل الحركات", sortable: true },
-    { key: "count", label: "كل الحركات", sortable: true },
+
+  const { data: dayBalance } = useQuery({
+    queryKey: ["todayBalance-table", selectedDate],
+    queryFn: () => getEmployeeBalanceTable("all", selectedDate),
+  });
+
+  const { data: categoryReport, isLoading: categoryReportLoading } = useQuery({
+    queryKey: [
+      "bill-category-totals",
+      selectedDate,
+      employeeFilter,
+      categoryFilter,
+    ],
+    queryFn: () =>
+      getBillCategoryTotals({
+        date: selectedDate,
+        employee: employeeFilter,
+        category: categoryFilter,
+      }),
+  });
+
+  const balanceColumns = [
+    { key: "total", label: "الكمية", sortable: true },
+    { key: "date", label: "الوقت", sortable: true },
   ];
-  const movementColumns = [
-    { key: "date", label: "التاريخ", sortable: true },
+
+  const balanceByEmployeeColumns = [
     { key: "employee", label: "الموظف", sortable: true },
-    { key: "type", label: "النوع", sortable: true },
-    { key: "source", label: "المصدر" },
-    { key: "description", label: "الوصف" },
-    { key: "amount", label: "المبلغ", sortable: true },
+    { key: "total", label: "الكمية", sortable: true },
   ];
+
+  const categoryEmployeeColumns = [
+    { key: "employee", label: "الموظف", sortable: true },
+    { key: "internetTotal", label: "إنترنت", sortable: true },
+    { key: "elecTotal", label: "كهرباء", sortable: true },
+    { key: "waterTotal", label: "مياه", sortable: true },
+    { key: "phoneTotal", label: "أرضي", sortable: true },
+    { key: "otherTotal", label: "أخرى", sortable: true },
+    { key: "total", label: "المجموع", sortable: true },
+  ];
+
+  const categoryColumns = [
+    { key: "label", label: "التصنيف", sortable: true },
+    { key: "total", label: "المجموع", sortable: true },
+  ];
+
+  const categoryTotals = categoryReport?.totals || emptyTotals;
+  const categoryByEmployee = categoryReport?.byEmployee || [];
+  const categoryByType = categoryReport?.byCategory || [];
+
+  const employeeOptions = useMemo(() => {
+    const names = new Set<string>();
+
+    balanceByEmployee.forEach((row) => {
+      if (row.employee) {
+        names.add(row.employee);
+      }
+    });
+
+    categoryByEmployee.forEach((row: any) => {
+      if (row.employee) {
+        names.add(row.employee);
+      }
+    });
+
+    return ["all", ...Array.from(names).sort()];
+  }, [balanceByEmployee, categoryByEmployee]);
+
+  const closePayModal = () => setPayIsOpen(false);
+  const openAddBalanceForm = () => setPayIsOpen(true);
+
+  const handlePayFormSubmit = () => {
+    closePayModal();
+    void queryClient.invalidateQueries({ queryKey: ["dailyBalance-table"] });
+    void queryClient.invalidateQueries({ queryKey: ["todayBalance-table"] });
+  };
+
+  useEffect(() => {
+    if (!balance || !dayBalance?.data) {
+      return;
+    }
+
+    let runningTotal = 0;
+    balance.forEach((item: any) => {
+      runningTotal += Number(item.total || 0);
+    });
+    dayBalance.data.forEach((item: any) => {
+      runningTotal += Number(item.amount || 0);
+    });
+    setTotalBalance(runningTotal);
+
+    let dayTotal = 0;
+    dayBalance.data.forEach((item: any) => {
+      if (item.employee !== "mahal") {
+        dayTotal += Number(item.amount || 0);
+      }
+    });
+    setTodayBalance(dayTotal);
+
+    const groupedTotals = dayBalance.data.reduce((acc: any, item: any) => {
+      const employee = item.employee || "غير محدد";
+      acc[employee] = (acc[employee] || 0) + Number(item.amount || 0);
+
+      return acc;
+    }, {});
+
+    setBalanceByEmployee(
+      Object.entries(groupedTotals).map(([employee, total]) => ({
+        employee,
+        total,
+      })),
+    );
+  }, [balance, dayBalance]);
+
+  if (balanceLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex h-64 items-center justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <>
       <DashboardLayout>
         <div dir="rtl" className="space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-semibold">
-                تقرير الصندوق والفواتير
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                حركات الصندوق خلال الفترة، مع تفاصيل الفواتير المصنفة
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                className="rounded-md bg-primary px-4 py-2 text-primary-foreground"
-                onClick={() => {
-                  setPayOrInv("pay");
-                  setPayIsOpen(true);
-                }}
-              >
-                قبض
-              </button>
-              <button
-                className="rounded-md bg-destructive px-4 py-2 text-destructive-foreground"
-                onClick={() => {
-                  setPayOrInv("inv");
-                  setPayIsOpen(true);
-                }}
-              >
-                دفع
-              </button>
-            </div>
-          </div>
-          <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-4">
-            <label className="text-sm">
-              من تاريخ
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                className="mt-1 block h-10 w-full rounded-md border bg-background px-3"
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+            <div className="flex flex-col">
+              <StatsCard
+                title="الرصيد الحالي"
+                value={formatAmount(totalBalance)}
+                description=""
+                icon={BoxIcon}
+                className="rounded-b-none"
               />
-            </label>
-            <label className="text-sm">
-              إلى تاريخ
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="mt-1 block h-10 w-full rounded-md border bg-background px-3"
-              />
-            </label>
-            <label className="text-sm">
-              الموظف
-              <select
-                value={employee}
-                onChange={(e) => setEmployee(e.target.value)}
-                className="mt-1 block h-10 w-full rounded-md border bg-background px-3"
-              >
-                <option value="all">كل الموظفين</option>
-                {data?.employeeOptions.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm">
-              تصنيف الفواتير
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="mt-1 block h-10 w-full rounded-md border bg-background px-3"
-              >
-                <option value="all">كل التصنيفات</option>
-                {categories.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="text-xs text-muted-foreground md:col-span-4">
-              فلتر التصنيف يغيّر تفاصيل الفواتير والحركات المعروضة فقط. رصيد
-              الصندوق العام لا يتغير بالموظف أو التصنيف.
-            </p>
-          </div>
-          {!validRange && (
-            <p role="alert" className="text-destructive">
-              تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.
-            </p>
-          )}
-          {isError && (
-            <p
-              role="alert"
-              className="rounded-md border border-destructive p-4 text-destructive"
-            >
-              تعذر تحميل التقرير. حاول تحديث الصفحة.
-            </p>
-          )}
-          {isLoading && <p role="status">جارٍ تحميل التقرير...</p>}
-          {data && validRange && (
-            <>
-              <section className="space-y-3">
-                <h2 className="text-xl font-semibold">
-                  حركة الصندوق خلال الفترة
-                </h2>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <StatsCard
-                    title="القبض"
-                    value={amount(data.receipts)}
-                    description={period}
-                    icon={ArrowDown}
-                  />
-                  <StatsCard
-                    title="الدفع"
-                    value={amount(data.payments)}
-                    description={period}
-                    icon={ArrowUp}
-                  />
-                  <StatsCard
-                    title="صافي الحركة"
-                    value={amount(data.net)}
-                    description="القبض − الدفع"
-                    icon={Wallet}
-                  />
-                </div>
-              </section>
-              <section className="rounded-lg border p-4">
-                <h2 className="text-lg font-semibold">
-                  تفسير الفرق بين الفواتير والصندوق
-                </h2>
-                <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-                  <p>
-                    صافي حركات {employee === "all" ? "كل الموظفين" : employee}:{" "}
-                    <strong>{amount(data.selectedNet)}</strong>
-                  </p>
-                  <p>
-                    الفواتير المصنفة:{" "}
-                    <strong>{amount(data.categorizedTotal)}</strong>
-                  </p>
-                  <p>
-                    فرق الحركات غير المصنفة:{" "}
-                    <strong>{amount(data.unclassifiedNet)}</strong>
-                  </p>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  صافي الحركات = الفواتير المصنفة + الحركات غير المصنفة. يشمل
-                  الفرق القبض والدفع اليدويين وسجلات الموردين والعمليات القديمة؛
-                  فلتر التصنيف لا يغيّر هذه المقارنة.
-                </p>
-              </section>
-              <section className="space-y-3">
-                <h2 className="text-xl font-semibold">الفواتير حسب التصنيف</h2>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  {shownCategories.map((item) => (
-                    <div key={item.key} className="rounded-lg border p-4">
-                      <p className="text-sm text-muted-foreground">
-                        {item.label}
-                      </p>
-                      <p className="mt-2 text-2xl font-bold">
-                        {amount(data.categoryTotals[item.key])}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="flex w-full">
                 <button
-                  className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
-                  onClick={() =>
-                    exportCsv(
-                      `bill-cash-movements-${from}-${to}.csv`,
-                      [
-                        "التاريخ",
-                        "الموظف",
-                        "النوع",
-                        "المصدر",
-                        "الوصف",
-                        "المبلغ",
-                      ],
-                      data.movements.map((m) => [
-                        m.date,
-                        m.employee,
-                        m.type,
-                        m.source,
-                        m.description,
-                        m.amount,
-                      ]),
-                    )
-                  }
+                  onClick={() => {
+                    setPayOrInv("pay");
+                    openAddBalanceForm();
+                  }}
+                  className="w-1/2 rounded-br bg-primary-500 p-2 text-white hover:bg-primary-600"
                 >
-                  <Download className="h-4 w-4" /> تنزيل الحركات CSV
+                  قبض
                 </button>
                 <button
-                  className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
-                  onClick={() =>
-                    exportCsv(
-                      `bill-cash-employees-${from}-${to}.csv`,
-                      [
-                        "الموظف",
-                        ...shownCategories.map((c) => c.label),
-                        "الفواتير المصنفة",
-                        "صافي كل الحركات",
-                        "كل الحركات",
-                      ],
-                      data.byEmployee.map((row) => [
-                        row.employee,
-                        ...shownCategories.map((c) => row[c.key]),
-                        row.total,
-                        row.cashNet,
-                        row.count,
-                      ]),
-                    )
-                  }
+                  onClick={() => {
+                    setPayOrInv("inv");
+                    openAddBalanceForm();
+                  }}
+                  className="w-1/2 rounded-bl bg-red-500 p-2 text-white hover:bg-red-600"
                 >
-                  <Download className="h-4 w-4" /> تنزيل الموظفين CSV
+                  دفع
                 </button>
               </div>
-              <DataTable
-                title="الفواتير والصندوق حسب الموظف"
-                description="كل موظف يظهر مرة واحدة؛ إجمالي الفواتير وصافي الصندوق مقياسان مختلفان."
-                columns={employeeColumns}
-                data={data.byEmployee}
-                emptyMessage="لا توجد حركات لهذه الفترة."
+            </div>
+
+            <StatsCard
+              title="صناديق اليوم"
+              value={formatAmount(todayBalance)}
+              description={selectedDate}
+              icon={Plus}
+            />
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium">التاريخ</label>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(event) => setSelectedDate(event.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
-              <DataTable
-                title="حركات الصندوق"
-                description={
-                  category === "all"
-                    ? "جميع الحركات في الفترة"
-                    : "حركات التصنيف المختار؛ ملخص الرصيد أعلاه يشمل جميع الحركات"
-                }
-                columns={movementColumns}
-                data={data.movements}
-                defaultSort={{ key: "date", direction: "desc" }}
-                emptyMessage="لا توجد حركات تطابق الفلاتر."
-              />
-            </>
-          )}
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-sm font-medium">الموظف</label>
+              <select
+                value={employeeFilter}
+                onChange={(event) => setEmployeeFilter(event.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                {employeeOptions.map((employee) => (
+                  <option key={employee} value={employee}>
+                    {employee === "all" ? "كل الموظفين" : employee}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-sm font-medium">التصنيف</label>
+              <select
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                {categoryOptions.map((category) => (
+                  <option key={category.value} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <StatsCard
+              title="إنترنت"
+              value={formatAmount(categoryTotals.internetTotal)}
+              description={selectedDate}
+              icon={Wifi}
+              loading={categoryReportLoading}
+            />
+            <StatsCard
+              title="كهرباء"
+              value={formatAmount(categoryTotals.elecTotal)}
+              description={selectedDate}
+              icon={Zap}
+              loading={categoryReportLoading}
+            />
+            <StatsCard
+              title="مياه"
+              value={formatAmount(categoryTotals.waterTotal)}
+              description={selectedDate}
+              icon={Droplets}
+              loading={categoryReportLoading}
+            />
+            <StatsCard
+              title="أرضي"
+              value={formatAmount(categoryTotals.phoneTotal)}
+              description={selectedDate}
+              icon={Phone}
+              loading={categoryReportLoading}
+            />
+            <StatsCard
+              title="أخرى"
+              value={formatAmount(categoryTotals.otherTotal)}
+              description={selectedDate}
+              icon={CircleEllipsis}
+              loading={categoryReportLoading}
+            />
+          </div>
+
+          <DataTable
+            title="إجماليات الفواتير حسب الموظف"
+            description={`المجموع ${formatAmount(categoryTotals.total)}`}
+            columns={categoryEmployeeColumns}
+            data={categoryByEmployee}
+            isLoading={categoryReportLoading}
+          />
+
+          <DataTable
+            title="إجماليات الفواتير حسب التصنيف"
+            description=""
+            columns={categoryColumns}
+            data={categoryByType}
+            isLoading={categoryReportLoading}
+          />
+
+          <DataTable
+            title="الرصيد"
+            description={`المجموع ${formatAmount(totalBalance - todayBalance)}`}
+            columns={balanceColumns}
+            data={balance ? [...balance].reverse() : []}
+          />
+
+          <DataTable
+            searchable={false}
+            title="صناديق الموظفين"
+            description=""
+            columns={balanceByEmployeeColumns}
+            data={balanceByEmployee}
+          />
         </div>
       </DashboardLayout>
+
       <AddBalanceForm
-        mahal
-        cashReport
+        mahal={true}
         payOrInv={payOrInv}
         isOpen={payIsOpen}
-        onClose={() => setPayIsOpen(false)}
-        onSubmit={() => {
-          setPayIsOpen(false);
-          void queryClient.invalidateQueries({
-            queryKey: ["bill-cash-report"],
-          });
-        }}
+        onClose={closePayModal}
+        onSubmit={handlePayFormSubmit}
       />
     </>
   );

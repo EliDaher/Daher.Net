@@ -1,55 +1,5 @@
 import apiClient from "@/lib/axios";
 
-export type BillCashMovement = {
-  id: string;
-  date: string;
-  employee: string;
-  type: string;
-  source: string;
-  description: string;
-  amount: number;
-  categorizedAmount: number;
-  categoryTotals: BillCategoryTotals;
-};
-
-export type BillCashReport = {
-  from: string;
-  to: string;
-  opening: number;
-  legacyOpening: number;
-  openingUnverified: boolean;
-  receipts: number;
-  payments: number;
-  net: number;
-  closing: number;
-  selectedNet: number;
-  categorizedTotal: number;
-  unclassifiedNet: number;
-  categoryTotals: BillCategoryTotals;
-  byEmployee: Array<
-    {
-      employee: string;
-      total: number;
-      cashNet: number;
-      count: number;
-    } & BillCategoryTotals
-  >;
-  movements: BillCashMovement[];
-  employeeOptions: string[];
-};
-
-export async function getBillCashReport(filters: {
-  from: string;
-  to: string;
-  employee: string;
-  category: string;
-}): Promise<BillCashReport> {
-  const response = await apiClient.get("/api/balance/billCashReport", {
-    params: filters,
-  });
-  return response.data;
-}
-
 export type BillCategoryTotals = {
   internetTotal: number;
   elecTotal: number;
