@@ -1,5 +1,19 @@
 import apiClient from "@/lib/axios";
 
+export type EmployeeBillTotals = BillCategoryTotals & { employee: string; total: number };
+type DaySummary = { total: number; employeesTotal: number; byEmployee: { employee: string; total: number }[] };
+
+export const billQueries = {
+  historyTotal: async (signal: AbortSignal) =>
+    (await apiClient.get<{total: number}>("/api/balance/summary", {signal})).data.total,
+  day: async (date: string, signal: AbortSignal) =>
+    (await apiClient.get<DaySummary>("/api/balance/summary", {params: {date}, signal})).data,
+  categories: async (date: string, signal: AbortSignal) =>
+    (await apiClient.get<{byEmployee: EmployeeBillTotals[]}>("/api/balance/getBillCategoryTotals", {params: {date}, signal})).data.byEmployee,
+  history: async (signal: AbortSignal) =>
+    (await apiClient.get<{date: string; total: number}[]>("/api/balance/getDailyBalance", {params: {emptyList: true}, signal})).data.reverse(),
+};
+
 export type BillCategoryTotals = {
   internetTotal: number;
   elecTotal: number;
