@@ -83,6 +83,12 @@ const navigationGroups = [
         icon: Table2Icon,
         allowed: ["admin", "employee"],
       },
+      {
+        name: "Unit Debt",
+        href: "/unitDebt",
+        icon: HandCoins,
+        allowed: ["admin", "employee"],
+      },
     ],
     allowed: ["admin", "employee"],
   },

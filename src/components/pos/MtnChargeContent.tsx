@@ -1,3 +1,4 @@
+import {useUnitPayment,warning} from "./UnitPayment";
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -12,16 +13,7 @@ type Account = { id: string; name: string; phone: string };
 type Pending = { accountId: string; recipient: string; kind: "prepaid" | "postpaid"; value: number; idempotency_key: string };
 type Review = { kind?: string; recipient?: string; units?: number; currency?: string; amount?: string; commission?: string; total?: string; details?: { invoice?: string } };
 type RechargeResponse = { success?: boolean; data?: { stage?: string; review?: Review; details?: { invoice?: string } }; error?: string; message?: string; unknown?: boolean };
-const STORAGE_KEY = "mtn-pending-recharge";
-
-function readPending(): Pending | null {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) as Pending : null;
-  } catch { return null; }
-}
-
-export default function MtnChargeContent({ onClose }: { onClose: () => void }) {
+export default function MtnChargeContent({ onClose,onBusy }: { onClose: () => void;onBusy:(busy:boolean)=>void }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [accountId, setAccountId] = useState("");
   const [recipient, setRecipient] = useState("");
@@ -31,8 +23,9 @@ export default function MtnChargeContent({ onClose }: { onClose: () => void }) {
   const [balanceError, setBalanceError] = useState(false);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState<"form" | "confirm" | "unknown" | "result">(readPending() ? "unknown" : "form");
-  const [pending, setPending] = useState<Pending | null>(readPending);
+  const [step, setStep] = useState<"form" | "confirm" | "unknown" | "result">("form");
+  const payment=useUnitPayment(value);
+  const [notice,setNotice]=useState(warning);
   const [result, setResult] = useState<Review | null>(null);
   const balanceRequest = useRef(0);
   const submitting = useRef(false);
@@ -74,34 +67,33 @@ export default function MtnChargeContent({ onClose }: { onClose: () => void }) {
       toast.error(kind === "prepaid" ? "الوحدات يجب أن تكون من 10 إلى 20000 وبمضاعفات 10" : "يرجى إدخال مبلغ صحيح");
       return false;
     }
-    return true;
+    return payment.validate();
   };
 
   const execute = async (request: Pending) => {
     if (submitting.current) return;
     submitting.current = true; setLoading(true);
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(request));
-    setPending(request);
+    onBusy(true);
     try {
-      const { data } = await apiClient.post<RechargeResponse>("/api/mtn/recharge", request, { timeout: 30000 });
+      const { data } = await apiClient.post<RechargeResponse>("/api/mtn/recharge", {...request,...payment.payload}, { timeout: 30000 });
       if (data.data?.stage === "done" && data.success) {
-        sessionStorage.removeItem(STORAGE_KEY); setPending(null);
+        payment.refresh();
         setResult({ ...data.data.review, details: data.data.review?.details || data.data.details }); setStep("result");
         toast.success("تم شحن MTN بنجاح");
         void fetchBalance(request.accountId);
       } else if (data.data?.stage === "rejected") {
-        sessionStorage.removeItem(STORAGE_KEY); setPending(null); setStep("confirm");
+         setStep("confirm");
         toast.error(data.error || data.message || "رفض مزود الخدمة العملية");
-      } else { setStep("unknown"); toast.warning("نتيجة العملية غير معروفة؛ أعد الطلب نفسه للتحقق"); }
+      } else { setStep("unknown"); setNotice(warning); }
     } catch (error) {
       const data = axios.isAxiosError(error) ? error.response?.data as RechargeResponse | undefined : undefined;
-      if (!data || data.unknown || data.data?.stage === "unknown" || (axios.isAxiosError(error) && error.response?.status >= 500)) {
-        setStep("unknown"); toast.warning("نتيجة العملية غير معروفة؛ أعد الطلب نفسه للتحقق");
+      if (!data || data.unknown || data.data?.stage === "unknown") {
+        setStep("unknown"); setNotice(data?.message || warning);
       } else {
-        sessionStorage.removeItem(STORAGE_KEY); setPending(null); setStep("confirm");
+         setStep("confirm");
         toast.error(data.error || data.message || "فشل طلب الشحن");
       }
-    } finally { submitting.current = false; setLoading(false); }
+    } finally { submitting.current = false; setLoading(false);onBusy(false); }
   };
 
   return <div dir="rtl" className="space-y-5 py-2">
@@ -129,12 +121,13 @@ export default function MtnChargeContent({ onClose }: { onClose: () => void }) {
         {!accounts.length && <p className="text-xs text-muted-foreground">لا توجد حسابات MTN مهيأة</p>}
       </div>
       <div className="space-y-2"><Label>رقم الموبايل المراد شحنه</Label><Input dir="ltr" inputMode="numeric" placeholder="09xxxxxxxx" value={recipient} onChange={(e) => setRecipient(e.target.value)} /></div>
-      <div className="space-y-2"><Label>نوع الخط</Label><Select value={kind} onValueChange={(v: "prepaid" | "postpaid") => { setKind(v); setValue(""); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="prepaid">مسبق الدفع</SelectItem><SelectItem value="postpaid">لاحق الدفع</SelectItem></SelectContent></Select></div>
+      <div className="space-y-2"><Label>نوع الخط</Label><Select value={kind} onValueChange={(v: "prepaid" | "postpaid") => { setKind(v); setValue(""); payment.reset(); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="prepaid">مسبق الدفع</SelectItem><SelectItem value="postpaid">لاحق الدفع</SelectItem></SelectContent></Select></div>
       <div className="space-y-2"><Label>{kind === "prepaid" ? "عدد الوحدات" : "المبلغ بالليرة السورية"}</Label><Input dir="ltr" type="number" min={kind === "prepaid" ? 10 : 0} max={kind === "prepaid" ? 20000 : undefined} step={kind === "prepaid" ? 10 : "any"} value={value} onChange={(e) => setValue(e.target.value)} /></div>
+      {payment.fields}
       <Button className="w-full" disabled={!accounts.length} onClick={() => { if (valid()) setStep("confirm"); }}>متابعة الشحن</Button>
     </>}
-    {step === "confirm" && <><h3 className="font-semibold">تأكيد عملية الشحن</h3><div className="space-y-2 rounded-lg border p-4 text-sm"><p>الحساب المصدر: {selectedAccount?.name} ({selectedAccount?.phone})</p><p>رقم المستفيد: {recipient}</p><p>نوع الخط: {kind === "prepaid" ? "مسبق الدفع" : "لاحق الدفع"}</p><p>{kind === "prepaid" ? "الوحدات" : "المبلغ"}: {value}</p>{balance && <p>الرصيد الحالي: {balance}</p>}</div><div className="flex gap-2"><Button variant="outline" className="flex-1" disabled={loading} onClick={() => setStep("form")}>رجوع</Button><Button className="flex-1" disabled={loading} onClick={() => { if (valid()) void execute({ accountId, recipient: recipient.trim(), kind, value: Number(value), idempotency_key: crypto.randomUUID() }); }}>{loading ? "جارٍ التنفيذ..." : "تأكيد الشحن"}</Button></div></>}
-    {step === "unknown" && <><h3 className="font-semibold text-amber-600">نتيجة العملية غير معروفة</h3><p className="text-sm">قد تكون العملية نُفذت بالفعل. أعد الطلب نفسه للتحقق من النتيجة.</p><div className="rounded-lg border p-3 text-sm"><p>رقم المستفيد: {pending?.recipient}</p><p>نوع الخط: {pending?.kind}</p><p>القيمة: {pending?.value}</p></div><Button className="w-full" disabled={loading || !pending} onClick={() => pending && void execute(pending)}>{loading ? "جارٍ التحقق..." : "إعادة الطلب نفسه للتحقق"}</Button><Button variant="outline" className="w-full" onClick={onClose}>إغلاق والمتابعة لاحقًا</Button></>}
+    {step === "confirm" && <><h3 className="font-semibold">تأكيد عملية الشحن</h3>{payment.review}<div className="space-y-2 rounded-lg border p-4 text-sm"><p>الحساب المصدر: {selectedAccount?.name} ({selectedAccount?.phone})</p><p>رقم المستفيد: {recipient}</p><p>نوع الخط: {kind === "prepaid" ? "مسبق الدفع" : "لاحق الدفع"}</p><p>{kind === "prepaid" ? "الوحدات" : "المبلغ"}: {value}</p>{balance && <p>الرصيد الحالي: {balance}</p>}</div><div className="flex gap-2"><Button variant="outline" className="flex-1" disabled={loading} onClick={() => setStep("form")}>رجوع</Button><Button className="flex-1" disabled={loading} onClick={() => { if (valid()) void execute({ accountId, recipient: recipient.trim(), kind, value: Number(value), idempotency_key: crypto.randomUUID() }); }}>{loading ? "جارٍ التنفيذ..." : "تأكيد الشحن"}</Button></div></>}
+    {step === "unknown" && <><p className="text-amber-600">{notice}</p><p>{recipient} · {value}</p><Button className="w-full" onClick={onClose}>إغلاق</Button></>}
     {step === "result" && <><h3 className="font-semibold text-green-600">تم الشحن بنجاح</h3><div className="space-y-2 rounded-lg border p-4 text-sm"><p>المستفيد: {result?.recipient}</p><p>النوع: {result?.kind}</p>{result?.units != null && <p>الوحدات: {result.units}</p>}<p>المبلغ: {result?.amount ?? "-"} {result?.currency || "SYP"}</p><p>العمولة: {result?.commission ?? "-"}</p><p>الإجمالي: {result?.total ?? "-"}</p>{result?.details?.invoice && <p>رقم الفاتورة: {result.details.invoice}</p>}</div><Button className="w-full" onClick={onClose}>إغلاق</Button></>}
   </div>;
 }

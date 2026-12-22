@@ -23,6 +23,7 @@ const PendingTransactions = lazy(() => import("@/pages/PendingTransactions"));
 const DoneTransactions = lazy(() => import("@/pages/DoneTransactions"));
 const POSPayments = lazy(() => import("@/pages/POSPayments"));
 const POSBalance = lazy(() => import("@/pages/POSBalance"));
+const UnitDebt = lazy(() => import("@/pages/UnitDebt"));
 const BillBalance = lazy(() => import("@/pages/BillBalance"));
 const ElectricityTransactions = lazy(() => import("@/pages/ElectricityTransactions"));
 const PhoneTransactions = lazy(() => import("@/pages/PhoneTransactions"));
@@ -124,6 +125,10 @@ export const routesConfig: AppRoute[] = [
   {
     path: "/UpdatePrice/:id",
     element: withPrivateRoute(<UpdatePriceDetails />, ["admin", "employee"]),
+  },
+  {
+    path: "/unitDebt",
+    element: withPrivateRoute(<UnitDebt />, ["admin", "employee"]),
   },
   {
     path: "/BillBalance",

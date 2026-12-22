@@ -1,5 +1,5 @@
 import axios from "axios";
-import { logoutClientSession } from "@/lib/auth";
+import { getStoredUser, logoutClientSession } from "@/lib/auth";
 
 // Create axios instance with default config
 export const apiClient = axios.create({
@@ -62,4 +62,11 @@ invoiceClient.interceptors.response.use(
   },
 );
 
+apiClient.interceptors.request.use(config => {
+  if (["/api/unitDebt", "/api/unitDebt/pay", "/api/mtn/recharge", "/api/syriatel/recharge"].includes(config.url || "")) {
+    const token = getStoredUser()?.unitToken;
+    if (token) config.headers.set("Authorization", "Bearer " + token);
+  }
+  return config;
+});
 export default apiClient;

@@ -25,7 +25,7 @@ export default function Login() {
       const res2 = await userLogin({ username, password });
   
       if (res2?.message.includes('successful')) {
-        localStorage.setItem("DaherUser", JSON.stringify(res2.user));
+        localStorage.setItem("DaherUser", JSON.stringify({...res2.user,unitToken:res2.unitToken}));
         if(res2.user.role == 'employee'){
           navigate('/invoices')
         }else {

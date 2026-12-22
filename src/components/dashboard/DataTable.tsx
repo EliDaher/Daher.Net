@@ -59,6 +59,7 @@ interface DataTableProps {
   pageSizeOptions?: number[];
   defaultPageSize?: number;
   getRowClassName?: (row: TableData) => string;
+  actionsLabel?: string;
   renderRowActions?: (row: TableData) => ReactNode;
   amountBold?: boolean;
   isLoading?: boolean;
@@ -143,6 +144,7 @@ export function DataTable({
   pageSizeOptions = [5, 10, 20],
   defaultPageSize = 10,
   getRowClassName,
+  actionsLabel = "Actions",
   renderRowActions,
   amountBold = false,
   isLoading = false,
@@ -418,7 +420,7 @@ export function DataTable({
                     )}
                   </TableHead>
                 ))}
-                {renderRowActions && <TableHead>Actions</TableHead>}
+                {renderRowActions && <TableHead>{actionsLabel}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>

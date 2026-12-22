@@ -1,6 +1,6 @@
 import apiClient from "@/lib/axios";
 
-export type EmployeeBillTotals = BillCategoryTotals & { employee: string; total: number };
+export type EmployeeBillTotals = BillCategoryTotals & { unitsTotal: number; employee: string; total: number };
 type DaySummary = { total: number; employeesTotal: number; byEmployee: { employee: string; total: number }[] };
 
 export const billQueries = {

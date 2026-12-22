@@ -12,6 +12,7 @@ import { Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import { getEmployeeBalanceTable } from "@/services/balance";
 import { Button } from "@/components/ui/button";
+import UnitChargeFrom from "@/components/pos/UnitChargeFrom";
 
 const todayDate = new Date().toISOString().split("T")[0];
 
@@ -107,6 +108,9 @@ function getSortableOperationTime(operation: BalanceOperation) {
 }
 
 function Invoice(){
+
+    const [unitChargeFromOpen, setUnitChargeFromOpen] = useState(false);
+
     const queryClient = useQueryClient();
     const [searchText, setSearchText] = useState({PhNumber: ""});
     const [work, setWork] = useState(false);
@@ -349,280 +353,299 @@ function Invoice(){
         setTotalInvoices(Number(internetTotal)+Number(elecTotal)+Number(phoneTotal)+Number(waterTotal)+Number(otherTotal))
     }, [internetTotal, elecTotal, phoneTotal, waterTotal, otherTotal])
 
-    return<>
+    return (
+      <>
         <DashboardLayout>
-            <div className="space-y-6">
-
-                <div className="flex-col w-full">
-                    <div className="sticky top-0 z-30 py-3 shadow bg-foreground/10 flex flex-wrap justify-center mt-4 select-none">
-                        <div className="flex shadow-[0px_0px_4px] shadow-accent-400 mr-5 rounded-lg text-text-950">
-                            <button 
-                                onClick={()=>{
-                                    openModalPay()
-                                    if(finalTable.length > 0){
-                                    }
-                                }}
-                                className="text-center text-lg p-2 border-r rounded-l-lg border-text-950 bg-accent-200 hover:bg-accent-300 text-accent-foreground font-bold">
-                                انهاء
-                            </button>
-                            <div className="text-center text-xl p-2 rounded-r-lg">
-                                {TotalInvoices}
-                            </div>
-                        </div>
-                        <input
-                          type="text"
-                          placeholder="بحث برقم الهاتف"
-                          className="p-2 rounded-l-lg w-60 text-center bg-background text-text-900 shadow-md outline-none border border-primary-500"
-                          value={searchText.PhNumber}
-                          onChange={(e) => {
-                            setSearchText({PhNumber: e.target.value});
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault(); // منع الإرسال التلقائي
-                              setWork(true);
-                              searchForRows();
-                              clearAllTables();
-                            }
-                          }}
-                        />
-                        <button 
-                            onClick={()=>{
-                                setWork(true)
-                                searchForRows()
-                                clearAllTables()
-                            }}
-                            className="p-2 rounded-r-lg bg-primary-500 text-white font-bold"
-                        >بحث</button>
-                    </div>
-                    <div className="bg-foreground/5 p-1">
-
-                    <InternetInvoiceTable 
-                        loading={loading}
-                        internetOriginalRows={internetOriginalRows}
-                        internetMatchingRows={internetMatchingRows}
-                        finalTable={finalTable} 
-                        setFinalTable={setFinalTable} 
-                        searchText={searchText} 
-                        work={work} 
-                        setWork={setWork} 
-                        internetTotal={internetTotal} 
-                        setInternetTotal={setInternetTotal}
-                        />
-
-                    <ElecTable 
-                        loading={loading}
-                        elecOriginalRows={elecOriginalRows}
-                        elecMatchingRows={elecMatchingRows}
-                        finalTable={finalTable} 
-                        setFinalTable={setFinalTable} 
-                        searchText={searchText} 
-                        work={work} 
-                        setWork={setWork} 
-                        elecTotal={elecTotal} 
-                        setElecTotal={setElecTotal}
-                        phoneTotal={phoneTotal} 
-                        setPhoneTotal={setPhoneTotal} 
-                        waterTotal={waterTotal} 
-                        setWaterTotal={setWaterTotal}
-                        otherTotal={otherTotal}
-                        setOtherTotal={setOtherTotal}
-                        />
-
-                    </div>
-                    <div className="w-80 m-auto rounded-lg px-6 py-3">
-                        <FinalTableCom finalTable={finalTable}></FinalTableCom>
-                    </div>
-                    <ConfirmInvForm
-                        setTotalInvoices={setTotalInvoices}
-                        clearAllTables={clearAllTables}
-                        TotalInvoices={TotalInvoices}
-                        finalTable={finalTable}
-                        isOpen={isOpen}
-                        onClose={closeModal}
-                        onSubmit={handleFormSubmit}
-                        categoryTotals={{
-                            internetTotal,
-                            elecTotal,
-                            waterTotal,
-                            phoneTotal,
-                            otherTotal,
-                        }}
-                    />
+          <div className="space-y-6">
+            <div className="flex-col w-full">
+              <div className="sticky top-0 z-30 py-3 shadow bg-foreground/10 flex flex-wrap justify-center mt-4 select-none">
+                  <UnitChargeFrom
+                    isOpen={unitChargeFromOpen}
+                    setIsOpen={setUnitChargeFromOpen}
+                  />
+                <div className="flex shadow-[0px_0px_4px] shadow-accent-400 mr-5 rounded-lg text-text-950 mx-4">
+                  <button
+                    onClick={() => {
+                      openModalPay();
+                      if (finalTable.length > 0) {
+                      }
+                    }}
+                    className="text-center text-lg p-2 border-r rounded-l-lg border-text-950 bg-accent-200 hover:bg-accent-300 text-accent-foreground font-bold"
+                  >
+                    انهاء
+                  </button>
+                  <div className="text-center text-xl p-2 rounded-r-lg">
+                    {TotalInvoices}
+                  </div>
                 </div>
-
-                <section className="rounded-lg border bg-background shadow-sm" dir="rtl">
-                    <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                            <h2 className="text-lg font-bold text-foreground">
-                                آخر العمليات المضافة إلى الرصيد
-                            </h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                {recentBalanceDate} - {daherUser.role === 'admin' ? recentOperations.length : recentOperations.filter(operation => operation.employee === daherUser.username).length} عملية
-                            </p>
-                        </div>
-
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <label
-                                className="text-sm font-medium text-muted-foreground"
-                                htmlFor="recentBalanceDate"
-                            >
-                                التاريخ
-                            </label>
-                            <input
-                                className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
-                                id="recentBalanceDate"
-                                onChange={(event) =>
-                                    setRecentBalanceDate(event.target.value)
-                                }
-                                type="date"
-                                value={recentBalanceDate}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="min-w-[760px] w-full text-sm text-foreground">
-                            <thead>
-                                <tr className="bg-foreground/10 text-right">
-                                    <th className="px-4 py-3">#</th>
-                                    <th className="px-4 py-3">الموظف</th>
-                                    <th className="px-4 py-3">التفاصيل</th>
-                                    <th className="px-4 py-3">المبلغ</th>
-                                    <th className="px-4 py-3">التاريخ</th>
-                                    <th className="px-4 py-3 text-center">الطباعة</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {recentOperationsLoading ? (
-                                    <tr>
-                                        <td
-                                            className="px-4 py-8 text-center text-muted-foreground"
-                                            colSpan={6}
-                                        >
-                                            جاري التحميل...
-                                        </td>
-                                    </tr>
-                                ) : recentOperations.length > 0 ? (
-                                    (
-                                      daherUser.role !== 'admin'
-                                        ? recentOperations.filter(
-                                            operation => operation.employee === daherUser.username
-                                          )
-                                        : recentOperations
-                                    ).map((operation, index) => (
-                                    <tr
-                                            className="border-t transition hover:bg-foreground/5"
-                                            key={operation._id ?? operation.id ?? index}
-                                        >
-                                            <td className="px-4 py-3">{index + 1}</td>
-                                            <td className="px-4 py-3 font-medium">
-                                                {operation.employee || "غير محدد"}
-                                            </td>
-                                            <td className="max-w-[420px] px-4 py-3">
-                                                <span
-                                                    className="line-clamp-2"
-                                                    title={getOperationDetailsSummary(operation)}
-                                                >
-                                                    {getOperationDetailsSummary(operation)}
-                                                </span>
-                                            </td>
-                                            <td className="px-4 py-3 font-bold text-primary">
-                                                {formatAmount(getOperationAmount(operation))}
-                                            </td>
-                                            <td className="px-4 py-3 text-muted-foreground">
-                                                {formatOperationTimestamp(operation)}
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <div className="flex justify-center">
-                                                    <Button
-                                                        disabled={recentOperationsFetching}
-                                                        onClick={() => printOperation(operation)}
-                                                        size="sm"
-                                                        type="button"
-                                                        variant="outline"
-                                                    >
-                                                        <Printer className="h-4 w-4" />
-                                                        طباعة
-                                                    </Button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td
-                                            className="px-4 py-8 text-center text-muted-foreground"
-                                            colSpan={6}
-                                        >
-                                            لا توجد عمليات
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <div
-                    ref={operationPrintRef}
-                    className="balance-operation-print fixed left-[-10000px] top-0 bg-white text-gray-950"
-                    dir="rtl"
+                <input
+                  type="text"
+                  placeholder="بحث برقم الهاتف"
+                  className="p-2 rounded-l-lg w-60 text-center bg-background text-text-900 shadow-md outline-none border border-primary-500"
+                  value={searchText.PhNumber}
+                  onChange={(e) => {
+                    setSearchText({ PhNumber: e.target.value });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault(); // منع الإرسال التلقائي
+                      setWork(true);
+                      searchForRows();
+                      clearAllTables();
+                    }
+                  }}
+                />
+                <button
+                  onClick={() => {
+                    setWork(true);
+                    searchForRows();
+                    clearAllTables();
+                  }}
+                  className="p-2 rounded-r-lg bg-primary-500 text-white font-bold"
                 >
-                    <div className="balance-operation-header">
-                        <span>Daher.Net</span>
-                        <span>{formatOperationTimestamp(selectedPrintOperation)}</span>
-                    </div>
+                  بحث
+                </button>
+              </div>
+              <div className="bg-foreground/5 p-1">
+                <InternetInvoiceTable
+                  loading={loading}
+                  internetOriginalRows={internetOriginalRows}
+                  internetMatchingRows={internetMatchingRows}
+                  finalTable={finalTable}
+                  setFinalTable={setFinalTable}
+                  searchText={searchText}
+                  work={work}
+                  setWork={setWork}
+                  internetTotal={internetTotal}
+                  setInternetTotal={setInternetTotal}
+                />
 
-                    <div className="balance-operation-meta">
-                        <div>
-                            <span>الموظف</span>
-                            <span>{selectedPrintOperation?.employee || "غير محدد"}</span>
-                        </div>
-                    </div>
-
-                    {selectedPrintDetails.length > 0 ? (
-                        selectedPrintDetails.map((detail, index) => (
-                            <div
-                                className="balance-operation-row"
-                                key={`${detail.id || detail.invoiceNumber || "detail"}-${index}`}
-                            >
-                                <div className="balance-operation-customer">
-                                    <span>{detail.customerName || "-"}</span>
-                                    <span>{detail.customerNumber || "-"}</span>
-                                </div>
-                                <div className="balance-operation-grid">
-                                    <span>{detail.customerDetails || "-"}</span>
-                                    <span className="balance-operation-cycle">
-                                        {detail.invoiceNumber || "-"}
-                                    </span>
-                                    <span className="balance-operation-amount">
-                                        {formatAmount(detail.invoiceValue)}
-                                    </span>
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="balance-operation-row">
-                            {selectedPrintOperation
-                                ?
-                                getOperationDetailsSummary(selectedPrintOperation)
-                                : 
-                                "لا تفاصيل"
-                            }
-                        </div>
-                    )}
-
-                    <div className="balance-operation-total">
-                        <span>المجموع</span>
-                        <span>{formatAmount(getOperationAmount(selectedPrintOperation))}</span>
-                    </div>
-                </div>
-            
+                <ElecTable
+                  loading={loading}
+                  elecOriginalRows={elecOriginalRows}
+                  elecMatchingRows={elecMatchingRows}
+                  finalTable={finalTable}
+                  setFinalTable={setFinalTable}
+                  searchText={searchText}
+                  work={work}
+                  setWork={setWork}
+                  elecTotal={elecTotal}
+                  setElecTotal={setElecTotal}
+                  phoneTotal={phoneTotal}
+                  setPhoneTotal={setPhoneTotal}
+                  waterTotal={waterTotal}
+                  setWaterTotal={setWaterTotal}
+                  otherTotal={otherTotal}
+                  setOtherTotal={setOtherTotal}
+                />
+              </div>
+              <div className="w-80 m-auto rounded-lg px-6 py-3">
+                <FinalTableCom finalTable={finalTable}></FinalTableCom>
+              </div>
+              <ConfirmInvForm
+                setTotalInvoices={setTotalInvoices}
+                clearAllTables={clearAllTables}
+                TotalInvoices={TotalInvoices}
+                finalTable={finalTable}
+                isOpen={isOpen}
+                onClose={closeModal}
+                onSubmit={handleFormSubmit}
+                categoryTotals={{
+                  internetTotal,
+                  elecTotal,
+                  waterTotal,
+                  phoneTotal,
+                  otherTotal,
+                }}
+              />
             </div>
+
+            <section
+              className="rounded-lg border bg-background shadow-sm"
+              dir="rtl"
+            >
+              <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-lg font-bold text-foreground">
+                    آخر العمليات المضافة إلى الرصيد
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {recentBalanceDate} -{" "}
+                    {daherUser.role === "admin"
+                      ? recentOperations.length
+                      : recentOperations.filter(
+                          (operation) =>
+                            operation.employee === daherUser.username,
+                        ).length}{" "}
+                    عملية
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <label
+                    className="text-sm font-medium text-muted-foreground"
+                    htmlFor="recentBalanceDate"
+                  >
+                    التاريخ
+                  </label>
+                  <input
+                    className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    id="recentBalanceDate"
+                    onChange={(event) =>
+                      setRecentBalanceDate(event.target.value)
+                    }
+                    type="date"
+                    value={recentBalanceDate}
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="min-w-[760px] w-full text-sm text-foreground">
+                  <thead>
+                    <tr className="bg-foreground/10 text-right">
+                      <th className="px-4 py-3">#</th>
+                      <th className="px-4 py-3">الموظف</th>
+                      <th className="px-4 py-3">التفاصيل</th>
+                      <th className="px-4 py-3">المبلغ</th>
+                      <th className="px-4 py-3">التاريخ</th>
+                      <th className="px-4 py-3 text-center">الطباعة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentOperationsLoading ? (
+                      <tr>
+                        <td
+                          className="px-4 py-8 text-center text-muted-foreground"
+                          colSpan={6}
+                        >
+                          جاري التحميل...
+                        </td>
+                      </tr>
+                    ) : recentOperations.length > 0 ? (
+                      (daherUser.role !== "admin"
+                        ? recentOperations.filter(
+                            (operation) =>
+                              operation.employee === daherUser.username,
+                          )
+                        : recentOperations
+                      ).map((operation, index) => (
+                        <tr
+                          className="border-t transition hover:bg-foreground/5"
+                          key={operation._id ?? operation.id ?? index}
+                        >
+                          <td className="px-4 py-3">{index + 1}</td>
+                          <td className="px-4 py-3 font-medium">
+                            {operation.employee || "غير محدد"}
+                          </td>
+                          <td className="max-w-[420px] px-4 py-3">
+                            <span
+                              className="line-clamp-2"
+                              title={getOperationDetailsSummary(operation)}
+                            >
+                              {getOperationDetailsSummary(operation)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 font-bold text-primary">
+                            {formatAmount(getOperationAmount(operation))}
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {formatOperationTimestamp(operation)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex justify-center">
+                              <Button
+                                disabled={recentOperationsFetching}
+                                onClick={() => printOperation(operation)}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                              >
+                                <Printer className="h-4 w-4" />
+                                طباعة
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td
+                          className="px-4 py-8 text-center text-muted-foreground"
+                          colSpan={6}
+                        >
+                          لا توجد عمليات
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <div
+              ref={operationPrintRef}
+              className="balance-operation-print fixed left-[-10000px] top-0 bg-white text-gray-950"
+              dir="rtl"
+            >
+              <div className="balance-operation-header">
+                <span>Daher.Net</span>
+                <span>{formatOperationTimestamp(selectedPrintOperation)}</span>
+              </div>
+
+              <div className="balance-operation-meta">
+                <div>
+                  <span>الموظف</span>
+                  <span>{selectedPrintOperation?.employee || "غير محدد"}</span>
+                </div>
+              </div>
+
+              {selectedPrintDetails.length > 0 ? (
+                selectedPrintDetails.map((detail, index) => (
+                  <div
+                    className="balance-operation-row"
+                    key={`${detail.id || detail.invoiceNumber || "detail"}-${index}`}
+                  >
+                    <div className="balance-operation-customer">
+                      <span>{detail.customerName || "-"}</span>
+                      <span>{detail.customerNumber || "-"}</span>
+                    </div>
+                    <div className="balance-operation-grid">
+                      <span>{detail.customerDetails || "-"}</span>
+                      <span className="balance-operation-cycle">
+                        {detail.invoiceNumber || "-"}
+                      </span>
+                      <span className="balance-operation-amount">
+                        {formatAmount(detail.invoiceValue)}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="balance-operation-row">
+                  {selectedPrintOperation
+                    ? getOperationDetailsSummary(selectedPrintOperation)
+                    : "لا تفاصيل"}
+                </div>
+              )}
+
+              <div className="balance-operation-total">
+                <span>المجموع</span>
+                <span>
+                  {formatAmount(getOperationAmount(selectedPrintOperation))}
+                </span>
+              </div>
+            </div>
+          </div>
         </DashboardLayout>
-        <AddBalanceForm payOrInv={payOrInv} isOpen={payIsOpen} onClose={closePayModal} onSubmit={handlePayFormSubmit} />
-    </>
+        <AddBalanceForm
+          payOrInv={payOrInv}
+          isOpen={payIsOpen}
+          onClose={closePayModal}
+          onSubmit={handlePayFormSubmit}
+        />
+      </>
+    );
 }
 
 export default Invoice;

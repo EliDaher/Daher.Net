@@ -16,13 +16,9 @@ import {
 } from "../ui/select";
 
 import PopupForm from "../ui/custom/PopupForm";
+import {useUnitPayment,warning} from "./UnitPayment";
 import MtnChargeContent from "./MtnChargeContent";
 import { SYRIATEL_CASH_ACCOUNTS } from "@/lib/syriatelCashAccounts";
-
-// API Key مكشوف في المتصفح - للاختبار فقط
-const API_KEY = "YOUR_API_KEY_HERE";
-
-const BALANCE_API_URL = "https://apisyria.com/api/v1";
 
 type CashAccount = {
   id: string;
@@ -136,6 +132,8 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
   const [targetGsm, setTargetGsm] = useState("");
   const [category, setCategory] = useState("");
 
+  const payment=useUnitPayment(category);
+  const [notice,setNotice]=useState(warning);
   const [step, setStep] = useState<Step>("form");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<RechargeData | null>(null);
@@ -235,7 +233,7 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
       return false;
     }
 
-    return true;
+    return payment.validate();
   };
 
   const resetForm = () => {
@@ -243,6 +241,7 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
     setAccountId("");
     setTargetGsm("");
     setCategory("");
+    payment.reset();
     setResult(null);
     setBalance(null);
     setBalanceError(false);
@@ -255,7 +254,7 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
       return;
     }
 
-    if (!open && step !== "unknown") {
+    if (!open) {
       resetForm();
     }
 
@@ -277,6 +276,8 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
           accountId,
           gsm: selectedAccount.gsm,
           pin_code: selectedAccount.pin_code,
+          ...payment.payload,
+          idempotency_key:crypto.randomUUID(),
           target_gsm: normalizedTarget,
           category,
         },
@@ -291,6 +292,7 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
         return;
       }
 
+      payment.refresh();
       setResult(response.data.data ?? {});
       setStep("result");
 
@@ -304,11 +306,10 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
         : undefined;
 
       if ((axios.isAxiosError(error) && !error.response) || data?.unknown) {
+        setNotice(data?.message || warning);
         setStep("unknown");
 
-        toast.warning(
-          "نتيجة العملية غير معروفة. تحقق من سجل المزود قبل إعادة الشحن.",
-        );
+        toast.warning(data?.message || warning);
       } else if (axios.isAxiosError(error)) {
         toast.error(data?.message || data?.error || "فشل طلب الشحن");
       } else {
@@ -331,12 +332,12 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
     >
       <div dir="rtl" className="space-y-2 pb-4">
         <Label>شركة الاتصالات</Label>
-        <Select value={provider} onValueChange={(value: "syriatel" | "mtn") => setProvider(value)} disabled={loading}>
+        <Select value={provider} onValueChange={(value: "syriatel" | "mtn") => {resetForm();setProvider(value)}} disabled={loading}>
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="syriatel">سيريتل</SelectItem><SelectItem value="mtn">MTN</SelectItem></SelectContent>
         </Select>
       </div>
-      {provider === "mtn" ? <MtnChargeContent onClose={() => setIsOpen(false)} /> : (
+      {provider === "mtn" ? <MtnChargeContent onBusy={setLoading} onClose={() => setIsOpen(false)} /> : (
       <div dir="rtl" className="space-y-5 py-2">
         {step === "form" && (
           <>
@@ -439,10 +440,8 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
               </Select>
             </div>
 
-            <Button
-              type="button"
-              className="w-full"
-              disabled={loading}
+            {payment.fields}
+            <Button type="button" className="w-full" disabled={loading}
               onClick={() => {
                 if (validate()) {
                   setStep("confirm");
@@ -457,6 +456,7 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
         {step === "confirm" && (
           <div className="space-y-4">
             <h3 className="text-lg font-semibold">تأكيد عملية الشحن</h3>
+            {payment.review}
 
             <p className="text-sm text-muted-foreground">
               يرجى التأكد من البيانات قبل تنفيذ عملية الشحن.
@@ -565,8 +565,7 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
             </h3>
 
             <p className="text-sm">
-              انقطع الاتصال أو انتهت مهلة الطلب. قد تكون العملية نُفذت بالفعل.
-              تحقق من سجل عمليات Syriatel Cash قبل محاولة الشحن مرة أخرى.
+              {notice}
             </p>
 
             <div className="rounded-lg border p-3 text-sm">
@@ -579,7 +578,7 @@ const UnitChargeFrom = ({ isOpen, setIsOpen }: Props) => {
               type="button"
               variant="outline"
               className="w-full"
-              onClick={() => setIsOpen(false)}
+              onClick={() => handleOpenChange(false)}
             >
               إغلاق دون إعادة الشحن
             </Button>

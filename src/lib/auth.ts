@@ -3,6 +3,7 @@ export interface DaherUser {
   password: string;
   role: string;
   username: string;
+  unitToken?: string;
 }
 
 const DAHER_USER_KEY = "DaherUser";

@@ -23,14 +23,16 @@ const categoryOptions = [
   { value: "elecTotal", label: "كهرباء" },
   { value: "waterTotal", label: "مياه" },
   { value: "phoneTotal", label: "أرضي" },
+  { value: "unitsTotal", label: "وحدات" },
   { value: "otherTotal", label: "أخرى" },
 ];
 
-const emptyTotals: BillCategoryTotals & { total: number } = {
+const emptyTotals: BillCategoryTotals & { total: number; unitsTotal:number } = {
   internetTotal: 0,
   elecTotal: 0,
   waterTotal: 0,
   phoneTotal: 0,
+  unitsTotal:0,
   otherTotal: 0,
   total: 0,
 };
@@ -98,7 +100,7 @@ export default function BillBalance() {
     const categoryByEmployee = (bills.data ?? [])
       .filter((r) => employeeFilter === "all" || r.employee === employeeFilter)
       .map((r) => {
-        const row = { ...r };
+        const row = { ...r, unitsTotal: r.unitsTotal ?? 0 };
         for (const opt of options) {
           const key = opt.value as keyof BillCategoryTotals;
           if (categoryFilter !== "all" && key !== categoryFilter) row[key] = 0;
@@ -133,6 +135,7 @@ export default function BillBalance() {
     { key: "elecTotal", label: "كهرباء", sortable: true },
     { key: "waterTotal", label: "مياه", sortable: true },
     { key: "phoneTotal", label: "أرضي", sortable: true },
+    { key: "unitsTotal", label: "وحدات", sortable: true },
     { key: "otherTotal", label: "أخرى", sortable: true },
     { key: "total", label: "المجموع", sortable: true },
   ];
@@ -253,7 +256,7 @@ export default function BillBalance() {
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <StatsCard
               title="إنترنت"
               value={formatAmount(categoryTotals.internetTotal)}
@@ -282,6 +285,8 @@ export default function BillBalance() {
               icon={Phone}
               loading={categoryReportLoading}
             />
+            <StatsCard
+              title="وحدات" value={formatAmount(categoryTotals.unitsTotal)} description={selectedDate} icon={Phone} loading={categoryReportLoading} />
             <StatsCard
               title="أخرى"
               value={formatAmount(categoryTotals.otherTotal)}
